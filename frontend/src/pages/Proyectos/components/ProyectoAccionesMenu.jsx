@@ -39,7 +39,7 @@ export default function ProyectoAccionesMenu({ proyecto, onArchivar, onEliminar,
                 onArchivar(proyecto)
               }}
             >
-              {proyecto.archivado ? 'Reactivar proyecto' : 'Archivar proyecto'}
+              {proyecto.archivado ? 'Reactivar proyecto' : 'Finalizar proyecto'}
             </button>
           )}
           {onEliminar && (

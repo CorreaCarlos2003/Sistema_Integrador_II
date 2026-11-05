@@ -10,6 +10,8 @@ import DocumentoEliminadoModal from './DocumentoEliminadoModal'
 import EstadoRag from './EstadoRag'
 import HistorialVersiones from './HistorialVersiones'
 import ModalNuevaVersion from './ModalNuevaVersion'
+import DocumentoAccionesMenu from './DocumentoAccionesMenu'
+import VisorDocumentoModal from './VisorDocumentoModal'
 import './ProyectoDetalle.css'
 
 const API_BASE_URL = 'http://127.0.0.1:8000'
@@ -68,13 +70,6 @@ const IconSubir = (p) => (
   </svg>
 )
 
-const IconEliminar = (p) => (
-  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" {...p}>
-    <polyline points="3 6 5 6 21 6" />
-    <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-  </svg>
-)
-
 const IconRelojMini = (p) => (
   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" {...p}>
     <circle cx="12" cy="12" r="9" />
@@ -129,6 +124,7 @@ export default function ProyectoDetalle({
   const [documentoEliminadoAviso, setDocumentoEliminadoAviso] = useState(false)
   const [documentoVersion, setDocumentoVersion] = useState(null)
   const [documentoHistorial, setDocumentoHistorial] = useState(null)
+  const [documentoAVer, setDocumentoAVer] = useState(null)
   const [versiones, setVersiones] = useState([])
   const [cargandoVersiones, setCargandoVersiones] = useState(false)
   const [errorVersiones, setErrorVersiones] = useState(null)
@@ -161,8 +157,13 @@ export default function ProyectoDetalle({
     setCargandoDocumentos(true)
     setErrorDocumentos(null)
     try {
-      const response = await fetch(`${API_BASE_URL}/proyectos/${proyecto.id}/documentos`)
-      if (!response.ok) throw new Error('No se pudieron cargar los documentos del proyecto')
+      const response = await fetch(`${API_BASE_URL}/proyectos/${proyecto.id}/documentos`, {
+        headers: { ...actorHeaders() },
+      })
+      if (!response.ok) {
+        const detalle = await response.json().catch(() => null)
+        throw new Error(detalle?.detail || 'No se pudieron cargar los documentos del proyecto')
+      }
       const data = await response.json()
       setDocumentos(data)
     } catch (err) {
@@ -257,7 +258,9 @@ export default function ProyectoDetalle({
     setErrorVersiones(null)
     setCargandoVersiones(true)
     try {
-      const response = await fetch(`${API_BASE_URL}/proyectos/${proyecto.id}/documentos/${documento.id}/versiones`)
+      const response = await fetch(`${API_BASE_URL}/proyectos/${proyecto.id}/documentos/${documento.id}/versiones`, {
+        headers: { ...actorHeaders() },
+      })
       if (!response.ok) {
         const detalle = await response.json().catch(() => null)
         throw new Error(detalle?.detail || 'No se pudo cargar el historial de versiones')
@@ -267,6 +270,29 @@ export default function ProyectoDetalle({
       setErrorVersiones(err.message)
     } finally {
       setCargandoVersiones(false)
+    }
+  }
+
+  const handleDescargarDocumento = async (documento) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/proyectos/${proyecto.id}/documentos/${documento.id}/descargar`, {
+        headers: { ...actorHeaders() },
+      })
+      if (!response.ok) {
+        const detalle = await response.json().catch(() => null)
+        throw new Error(detalle?.detail || 'No se pudo descargar el documento')
+      }
+      const blob = await response.blob()
+      const url = URL.createObjectURL(blob)
+      const enlace = document.createElement('a')
+      enlace.href = url
+      enlace.download = documento.nombre
+      document.body.appendChild(enlace)
+      enlace.click()
+      enlace.remove()
+      URL.revokeObjectURL(url)
+    } catch (err) {
+      setErrorDocumentos(err.message)
     }
   }
 
@@ -325,7 +351,7 @@ export default function ProyectoDetalle({
               <span className="proyecto-detalle__codigo">{proyecto.codigo || '#PRJ-000'}</span>
               <span className={`proyecto-detalle__badge proyecto-detalle__badge--${estado}`}>
                 <span className="proyecto-detalle__badge-dot" />
-                {proyecto.archivado ? 'ARCHIVADO' : proyecto.estado?.toUpperCase()}
+                {proyecto.archivado ? 'FINALIZADO' : proyecto.estado?.toUpperCase()}
               </span>
             </div>
 
@@ -524,26 +550,22 @@ export default function ProyectoDetalle({
                       <IconHistorial /> Historial
                     </button>
                     {puedeEliminarDocumentos && (
-                      <>
-                        <button
-                          type="button"
-                          className="proyecto-detalle__btn-version proyecto-detalle__btn-version--principal"
-                          onClick={() => setDocumentoVersion(doc)}
-                          disabled={!ragListo || subiendo}
-                          title={!ragListo ? 'El modelo documental todavía se está preparando' : 'Subir nueva versión'}
-                        >
-                          <IconSubir /> Nueva versión
-                        </button>
-                        <button
-                          type="button"
-                          className="proyecto-detalle__btn-icono"
-                          title="Eliminar"
-                          onClick={() => handlePedirEliminarDocumento(doc)}
-                        >
-                          <IconEliminar />
-                        </button>
-                      </>
+                      <button
+                        type="button"
+                        className="proyecto-detalle__btn-version proyecto-detalle__btn-version--principal"
+                        onClick={() => setDocumentoVersion(doc)}
+                        disabled={!ragListo || subiendo}
+                        title={!ragListo ? 'El modelo documental todavía se está preparando' : 'Subir nueva versión'}
+                      >
+                        <IconSubir /> Nueva versión
+                      </button>
                     )}
+                    <DocumentoAccionesMenu
+                      documento={doc}
+                      onVer={setDocumentoAVer}
+                      onDescargar={handleDescargarDocumento}
+                      onEliminar={puedeEliminarDocumentos ? handlePedirEliminarDocumento : null}
+                    />
                   </div>
                 </div>
               ))
@@ -626,6 +648,11 @@ export default function ProyectoDetalle({
         cargando={cargandoVersiones}
         error={errorVersiones}
         onCerrar={() => setDocumentoHistorial(null)}
+      />
+      <VisorDocumentoModal
+        proyectoId={proyecto.id}
+        documento={documentoAVer}
+        onCerrar={() => setDocumentoAVer(null)}
       />
     </div>
   )

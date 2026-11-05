@@ -9,6 +9,7 @@ import ModalNuevoProyecto from './components/ModalNuevoProyecto'
 import ConfirmarEliminarProyecto from './components/ConfirmarEliminarProyecto'
 import ProyectoEliminadoExito from './components/ProyectoEliminadoExito'
 import ProyectoInhabilitadoModal from './components/ProyectoInhabilitadoModal'
+import ProyectoFinalizadoModal from './components/ProyectoFinalizadoModal'
 import ProgresoCargaDocumento from './components/ProgresoCargaDocumento'
 import useCargaDocumento from './hooks/useCargaDocumento'
 import useEstadoRag from './hooks/useEstadoRag'
@@ -49,6 +50,9 @@ export default function Proyectos({ sesion, onSeleccionarProyecto }) {
   const [eliminando, setEliminando] = useState(false)
   const [proyectoEliminadoNombre, setProyectoEliminadoNombre] = useState(null)
   const [proyectoInhabilitadoAviso, setProyectoInhabilitadoAviso] = useState(null)
+  const [proyectoFinalizadoAviso, setProyectoFinalizadoAviso] = useState(null)
+  const [posponiendoProyecto, setPosponiendoProyecto] = useState(false)
+  const [errorPostergar, setErrorPostergar] = useState(null)
 
   const fetchProyectos = useCallback(async () => {
     setLoading(true)
@@ -117,14 +121,68 @@ export default function Proyectos({ sesion, onSeleccionarProyecto }) {
     return miembro?.activo === false
   }
 
+  const puedePostergarProyecto = (proyecto) => {
+    if (esAdministrador) return true
+    if (!esJefeDeProyecto) return false
+    return (proyecto.responsables || []).some((r) => r.id === sesion?.id)
+  }
+
   const seleccionarProyecto = (proyecto) => {
     if (estaInhabilitadoParaMi(proyecto)) {
       setProyectoInhabilitadoAviso(proyecto)
       return
     }
+    // El bloqueo de acceso es específico de la finalización automática por
+    // fecha límite; un proyecto finalizado manualmente (archivado) por el
+    // Administrador sigue abriéndose con normalidad, como antes.
+    if (!proyecto.archivado && (proyecto.estado || '').toLowerCase() === 'finalizado') {
+      setErrorPostergar(null)
+      setProyectoFinalizadoAviso(proyecto)
+      return
+    }
     setProyectoSeleccionado(proyecto)
     setVistaProyecto('detalle')
     onSeleccionarProyecto?.(proyecto)
+  }
+
+  const postergarProyecto = async (dias) => {
+    if (!proyectoFinalizadoAviso) return
+    setPosponiendoProyecto(true)
+    setErrorPostergar(null)
+    try {
+      const response = await fetch(`${API_BASE_URL}/proyectos/${proyectoFinalizadoAviso.id}/postergar`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', ...actorHeaders() },
+        body: JSON.stringify({ dias }),
+      })
+      if (!response.ok) {
+        const detalle = await response.json().catch(() => null)
+        throw new Error(detalle?.detail || 'No se pudo postergar el proyecto')
+      }
+      const actualizado = await response.json()
+      const proyectoActualizado = { ...proyectoFinalizadoAviso, ...actualizado }
+      setProyectoFinalizadoAviso(null)
+      fetchProyectos()
+      setProyectoSeleccionado(proyectoActualizado)
+      setVistaProyecto('detalle')
+      onSeleccionarProyecto?.(proyectoActualizado)
+    } catch (err) {
+      setErrorPostergar(err.message)
+    } finally {
+      setPosponiendoProyecto(false)
+    }
+  }
+
+  // El Jefe de Proyecto responsable y el Administrador pueden decidir entrar
+  // a un proyecto finalizado sin postergarlo; el proyecto sigue 'Finalizado'
+  // pero conservan acceso a sus documentos.
+  const entrarSinPostergar = () => {
+    if (!proyectoFinalizadoAviso) return
+    const proyectoAEntrar = proyectoFinalizadoAviso
+    setProyectoFinalizadoAviso(null)
+    setProyectoSeleccionado(proyectoAEntrar)
+    setVistaProyecto('detalle')
+    onSeleccionarProyecto?.(proyectoAEntrar)
   }
 
   const archivarProyecto = async (proyecto) => {
@@ -373,6 +431,16 @@ export default function Proyectos({ sesion, onSeleccionarProyecto }) {
       <ProyectoInhabilitadoModal
         proyecto={proyectoInhabilitadoAviso}
         onCerrar={() => setProyectoInhabilitadoAviso(null)}
+      />
+      <ProyectoFinalizadoModal
+        key={proyectoFinalizadoAviso?.id || 'cerrado'}
+        proyecto={proyectoFinalizadoAviso}
+        puedePostergar={proyectoFinalizadoAviso ? puedePostergarProyecto(proyectoFinalizadoAviso) : false}
+        postergando={posponiendoProyecto}
+        error={errorPostergar}
+        onCerrar={() => { setProyectoFinalizadoAviso(null); setErrorPostergar(null) }}
+        onPostergar={postergarProyecto}
+        onEntrarSinPostergar={entrarSinPostergar}
       />
       <ProgresoCargaDocumento carga={cargaDocumentos.carga} onCancelar={cargaDocumentos.cancelar} onCerrar={cargaDocumentos.cerrar} />
     </div>

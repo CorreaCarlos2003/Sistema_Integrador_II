@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { actorHeaders } from '../../../utils/actor'
 import { IconReloj } from '../../../components/icons'
 import DocumentoResultadoModal from './DocumentoResultadoModal'
+import VisorDocumentoModal from './VisorDocumentoModal'
 import './ModalNuevoProyecto.css'
 import './DocumentosPorAprobarModal.css'
 
@@ -20,6 +21,7 @@ export default function DocumentosPorAprobarModal({ proyectoId, onCerrar, onCamb
   const [error, setError] = useState('')
   const [procesandoId, setProcesandoId] = useState(null)
   const [resultado, setResultado] = useState(null)
+  const [documentoAVer, setDocumentoAVer] = useState(null)
 
   const cargarPendientes = async () => {
     setCargando(true)
@@ -58,6 +60,7 @@ export default function DocumentosPorAprobarModal({ proyectoId, onCerrar, onCamb
         throw new Error(detalle?.detail || 'No se pudo completar la acción')
       }
       setPendientes((prev) => prev.filter((doc) => doc.id !== documentoId))
+      setDocumentoAVer((actual) => (actual?.id === documentoId ? null : actual))
       setResultado({ tipo: accion === 'aprobar' ? 'aprobado' : 'rechazado', nombre: nombreDocumento })
       onCambio?.()
     } catch (err) {
@@ -98,6 +101,14 @@ export default function DocumentosPorAprobarModal({ proyectoId, onCerrar, onCamb
                 <div className="doc-aprobar__acciones">
                   <button
                     type="button"
+                    className="doc-aprobar__btn doc-aprobar__btn--ver"
+                    disabled={procesandoId === doc.id}
+                    onClick={() => setDocumentoAVer(doc)}
+                  >
+                    Ver
+                  </button>
+                  <button
+                    type="button"
                     className="doc-aprobar__btn doc-aprobar__btn--aprobar"
                     disabled={procesandoId === doc.id}
                     onClick={() => resolver(doc.id, doc.nombre, 'aprobar')}
@@ -125,6 +136,32 @@ export default function DocumentosPorAprobarModal({ proyectoId, onCerrar, onCamb
         </div>
       </div>
     </div>
+
+    <VisorDocumentoModal
+      proyectoId={proyectoId}
+      documento={documentoAVer}
+      onCerrar={() => setDocumentoAVer(null)}
+      footerExtra={documentoAVer && (
+        <>
+          <button
+            type="button"
+            className="doc-aprobar__btn doc-aprobar__btn--aprobar"
+            disabled={procesandoId === documentoAVer.id}
+            onClick={() => resolver(documentoAVer.id, documentoAVer.nombre, 'aprobar')}
+          >
+            Aprobar
+          </button>
+          <button
+            type="button"
+            className="doc-aprobar__btn doc-aprobar__btn--rechazar"
+            disabled={procesandoId === documentoAVer.id}
+            onClick={() => resolver(documentoAVer.id, documentoAVer.nombre, 'rechazar')}
+          >
+            Rechazar
+          </button>
+        </>
+      )}
+    />
 
     <DocumentoResultadoModal resultado={resultado} onCerrar={() => setResultado(null)} />
     </>

@@ -94,7 +94,7 @@ export default function ProyectoTable({ proyectos, sesion, onSeleccionarProyecto
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                     <span className={`proyecto-card__badge ${getBadgeClass()}`}>
                       <span className="proyecto-card__badge-dot"></span>
-                      {proyecto.archivado ? 'ARCHIVADO' : proyecto.estado?.toUpperCase()}
+                      {proyecto.archivado ? 'FINALIZADO' : proyecto.estado?.toUpperCase()}
                     </span>
                     {inhabilitado && (
                       <span className="proyecto-card__aviso-inhabilitado">Acceso inhabilitado</span>

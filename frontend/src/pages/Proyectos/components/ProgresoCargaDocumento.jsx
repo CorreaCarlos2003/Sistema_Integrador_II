@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import './ProgresoCargaDocumento.css'
 
 const textos = {
@@ -9,13 +10,25 @@ const textos = {
   cancelado: 'Carga cancelada',
 }
 
+const ESTADOS_FINALES = ['completado', 'error', 'cancelado']
+const CIERRE_AUTOMATICO_MS = 5000
+
 export default function ProgresoCargaDocumento({ carga, onCancelar, onCerrar }) {
-  if (!carga?.visible) return null
+  const estado = carga?.estado
+  const visible = Boolean(carga?.visible)
+
+  useEffect(() => {
+    if (!visible || !ESTADOS_FINALES.includes(estado)) return
+    const temporizador = window.setTimeout(() => onCerrar(), CIERRE_AUTOMATICO_MS)
+    return () => window.clearTimeout(temporizador)
+  }, [visible, estado, onCerrar])
+
+  if (!visible) return null
   const activa = ['preparando', 'subiendo', 'procesando'].includes(carga.estado)
   const cancelable = ['preparando', 'subiendo'].includes(carga.estado)
-  const porcentajeVisible = ['subiendo', 'completado'].includes(carga.estado)
+  const porcentaje = carga.estado === 'completado' ? 100 : carga.porcentaje
+  const indeterminado = !['subiendo', 'completado'].includes(carga.estado)
   const titulo = carga.operacion === 'nueva-version' ? 'Subiendo nueva versión' : 'Subiendo documento'
-  const grados = Math.round((carga.porcentaje / 100) * 360)
 
   return (
     <aside className={`progreso-carga progreso-carga--${carga.estado}`} role="status" aria-live="polite">
@@ -26,14 +39,13 @@ export default function ProgresoCargaDocumento({ carga, onCancelar, onCerrar }) 
       <span className="progreso-carga__archivo" title={carga.archivo}>{carga.archivo}</span>
       {carga.documentoNombre && <span className="progreso-carga__destino">Documento: {carga.documentoNombre}</span>}
       <div
-        className={`progreso-carga__medidor ${porcentajeVisible ? '' : 'progreso-carga__medidor--indeterminado'}`}
-        style={{ '--progreso-grados': `${grados}deg` }}
+        className={`progreso-carga__barra ${indeterminado ? 'progreso-carga__barra--indeterminado' : ''}`}
         role="progressbar"
         aria-valuemin="0"
         aria-valuemax="100"
-        aria-valuenow={porcentajeVisible ? carga.porcentaje : undefined}
+        aria-valuenow={indeterminado ? undefined : porcentaje}
       >
-        <div>{porcentajeVisible ? `${carga.porcentaje}%` : '•••'}</div>
+        <div className="progreso-carga__relleno" style={{ width: indeterminado ? undefined : `${porcentaje}%` }} />
       </div>
       <strong className="progreso-carga__estado">{textos[carga.estado]}</strong>
       {carga.estado === 'completado' && <span className="progreso-carga__detalle">Versión v{carga.versionCreada} disponible</span>}

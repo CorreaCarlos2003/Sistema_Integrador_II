@@ -16,10 +16,9 @@
 .progreso-carga__cabecera { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; }
 .progreso-carga__cabecera button { border: 0; background: none; padding: 0 2px; color: #807661; font-size: 18px; line-height: 1; cursor: pointer; }
 .progreso-carga__archivo, .progreso-carga__destino, .progreso-carga__detalle, .progreso-carga__error { display: block; margin-top: 3px; font-size: 10px; color: #807661; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.progreso-carga__medidor { width: 56px; height: 56px; margin: 10px auto 7px; padding: 5px; border-radius: 50%; background: conic-gradient(#156965 var(--progreso-grados), #ebe8e1 0); box-sizing: border-box; }
-.progreso-carga__medidor > div { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 50%; background: #fff; font: 700 10px var(--fuente-mono, monospace); }
-.progreso-carga__medidor--indeterminado { background: conic-gradient(#f4c430 0 22%, #ebe8e1 22% 100%); animation: progreso-carga-girar 1s linear infinite; }
-.progreso-carga__medidor--indeterminado > div { animation: progreso-carga-girar-inverso 1s linear infinite; }
+.progreso-carga__barra { width: 100%; height: 7px; margin: 10px 0 7px; border-radius: 4px; background: #ebe8e1; overflow: hidden; box-sizing: border-box; }
+.progreso-carga__relleno { height: 100%; border-radius: 4px; background: #156965; transition: width 0.2s ease; }
+.progreso-carga__barra--indeterminado .progreso-carga__relleno { width: 40%; background: #f4c430; animation: progreso-carga-deslizar 1.1s ease-in-out infinite; }
 .progreso-carga__estado { display: block; text-align: center; font-size: 11px; }
 .progreso-carga__detalle { text-align: center; color: #156965; }
 .progreso-carga__error { white-space: normal; color: #a3311b; }
@@ -27,7 +26,10 @@
 .progreso-carga--completado { border-color: #9bd8d2; }
 .progreso-carga--error { border-color: #efb4a9; }
 
-@keyframes progreso-carga-girar { to { transform: rotate(360deg); } }
-@keyframes progreso-carga-girar-inverso { to { transform: rotate(-360deg); } }
+@keyframes progreso-carga-deslizar {
+  0% { margin-left: 0%; }
+  50% { margin-left: 60%; }
+  100% { margin-left: 0%; }
+}
 
 @media (max-width: 520px) { .progreso-carga { right: 14px; bottom: 14px; } }

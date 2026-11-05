@@ -30,6 +30,7 @@ from app.models.documento_version import DocumentoVersion
 from app.models.ejecucion_ia import EjecucionIA
 from app.models.mensaje import Mensaje
 from app.models.proyecto import Proyecto
+from app.models.usuario import Usuario
 from app.schemas.chat_v2 import (
     ChatEnviar,
     ChatEnviarRespuesta,
@@ -72,6 +73,14 @@ class ChatV2Service:
         proyecto = self.db.get(Proyecto, proyecto_id)
         if proyecto is None:
             raise HTTPException(status_code=404, detail="Proyecto no encontrado")
+        if (proyecto.estado or "").strip().lower() == "finalizado":
+            actor = self.db.get(Usuario, self.usuario_id) if self.usuario_id else None
+            rol = (actor.rol or "").strip() if actor else ""
+            if rol not in {"Administrador", "Jefe de Proyecto"}:
+                raise HTTPException(
+                    status_code=403,
+                    detail="Este proyecto finalizó. Solo el Administrador o el Jefe de Proyecto pueden acceder a sus documentos.",
+                )
         return proyecto
 
     def _conversacion(self, proyecto_id: int, conversacion_id: int) -> Conversacion:

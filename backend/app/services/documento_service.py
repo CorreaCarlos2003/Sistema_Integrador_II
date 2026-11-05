@@ -45,14 +45,27 @@ class DocumentoService:
         usuario = self.usuarios.obtener_por_id(actor_id)
         return (usuario.nombre or "").strip() if usuario else "Alguien"
 
-    def _obtener_proyecto_o_404(self, proyecto_id: int):
+    def _obtener_proyecto_o_404(self, proyecto_id: int, actor_id: int = None):
         proyecto = self.proyectos.obtener_por_id(proyecto_id)
         if not proyecto:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Proyecto con ID {proyecto_id} no encontrado",
             )
+        self._verificar_acceso_documentos(proyecto, actor_id)
         return proyecto
+
+    def _verificar_acceso_documentos(self, proyecto, actor_id: int = None) -> None:
+        """Un proyecto Finalizado (por vencimiento o finalización manual) deja
+        de aceptar actividad de Colaboradores sobre sus documentos; solo el
+        Administrador o el Jefe de Proyecto pueden seguir accediendo."""
+        if (proyecto.estado or "").strip().lower() != "finalizado":
+            return
+        if self._rol_actor(actor_id) not in ROLES_QUE_PUEDEN_ELIMINAR_DOCUMENTOS:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Este proyecto finalizó. Solo el Administrador o el Jefe de Proyecto pueden acceder a sus documentos.",
+            )
 
     def _verificar_puede_eliminar_documentos(self, actor_id: int = None) -> None:
         actor = self.usuarios.obtener_por_id(actor_id) if actor_id else None
@@ -131,8 +144,8 @@ class DocumentoService:
                 pass
         self._eliminar_archivo(ruta_archivo)
 
-    def listar_documentos(self, proyecto_id: int) -> list[Documento]:
-        self._obtener_proyecto_o_404(proyecto_id)
+    def listar_documentos(self, proyecto_id: int, actor_id: int = None) -> list[Documento]:
+        self._obtener_proyecto_o_404(proyecto_id, actor_id)
         documentos = self.repo.listar_por_proyecto(proyecto_id)
         if not documentos:
             return []
@@ -148,7 +161,7 @@ class DocumentoService:
         return [self._adjuntar_version(documento, vigentes.get(documento.id)) for documento in documentos]
 
     def subir_documento(self, proyecto_id: int, archivo: UploadFile, actor_id: int = None) -> Documento:
-        proyecto = self._obtener_proyecto_o_404(proyecto_id)
+        proyecto = self._obtener_proyecto_o_404(proyecto_id, actor_id)
         nombre = self._validar_nombre_archivo(archivo)
 
         contenido_archivo = archivo.file.read()
@@ -258,7 +271,7 @@ class DocumentoService:
         return self._adjuntar_version(documento, version if version.vigente else None)
 
     def listar_pendientes(self, proyecto_id: int, actor_id: int = None) -> list[DocumentoPendienteResponse]:
-        self._obtener_proyecto_o_404(proyecto_id)
+        self._obtener_proyecto_o_404(proyecto_id, actor_id)
         self._verificar_puede_aprobar(proyecto_id, actor_id)
 
         pendientes = (
@@ -296,7 +309,7 @@ class DocumentoService:
         return documento
 
     def aprobar_documento(self, proyecto_id: int, id_documento: int, actor_id: int = None) -> Documento:
-        proyecto = self._obtener_proyecto_o_404(proyecto_id)
+        proyecto = self._obtener_proyecto_o_404(proyecto_id, actor_id)
         self._verificar_puede_aprobar(proyecto_id, actor_id)
         documento = self._obtener_pendiente_o_404(proyecto_id, id_documento)
         version = (
@@ -347,9 +360,9 @@ class DocumentoService:
         return self._adjuntar_version(documento, version)
 
     def listar_versiones_documento(
-        self, proyecto_id: int, documento_id: int,
+        self, proyecto_id: int, documento_id: int, actor_id: int = None,
     ) -> list[DocumentoVersionResponse]:
-        self._obtener_proyecto_o_404(proyecto_id)
+        self._obtener_proyecto_o_404(proyecto_id, actor_id)
         documento = self.repo.obtener_por_id(documento_id)
         if documento is None or documento.proyecto_id != proyecto_id:
             raise HTTPException(
@@ -366,7 +379,7 @@ class DocumentoService:
     def subir_version(
         self, proyecto_id: int, documento_id: int, archivo: UploadFile, actor_id: int = None,
     ) -> DocumentoVersion:
-        proyecto = self._obtener_proyecto_o_404(proyecto_id)
+        proyecto = self._obtener_proyecto_o_404(proyecto_id, actor_id)
         nombre = self._validar_nombre_archivo(archivo)
         documento = (
             self.db.query(Documento)
@@ -452,7 +465,7 @@ class DocumentoService:
         return version
 
     def rechazar_documento(self, proyecto_id: int, id_documento: int, actor_id: int = None) -> dict:
-        proyecto = self._obtener_proyecto_o_404(proyecto_id)
+        proyecto = self._obtener_proyecto_o_404(proyecto_id, actor_id)
         self._verificar_puede_aprobar(proyecto_id, actor_id)
         documento = self._obtener_pendiente_o_404(proyecto_id, id_documento)
 
@@ -474,8 +487,23 @@ class DocumentoService:
         )
         return {"ok": True, "detail": f"Documento {id_documento} rechazado correctamente"}
 
+    def obtener_archivo_descarga(self, proyecto_id: int, id_documento: int, actor_id: int = None) -> tuple[str, str]:
+        self._obtener_proyecto_o_404(proyecto_id, actor_id)
+        documento = self.repo.obtener_por_id(id_documento)
+        if not documento or documento.proyecto_id != proyecto_id:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Documento con ID {id_documento} no encontrado en este proyecto",
+            )
+        if not os.path.exists(documento.ruta_archivo):
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="El archivo del documento ya no está disponible en el servidor.",
+            )
+        return documento.ruta_archivo, documento.nombre
+
     def eliminar_documento(self, proyecto_id: int, id_documento: int, actor_id: int = None) -> dict:
-        proyecto = self._obtener_proyecto_o_404(proyecto_id)
+        proyecto = self._obtener_proyecto_o_404(proyecto_id, actor_id)
         self._verificar_puede_eliminar_documentos(actor_id)
 
         documento = self.repo.obtener_por_id(id_documento)
@@ -510,7 +538,7 @@ class DocumentoService:
         return {"ok": True, "detail": f"Documento {id_documento} eliminado correctamente"}
 
     def chat(self, proyecto_id: int, pregunta: str, k: int, actor_id: int = None) -> ChatRespuesta:
-        proyecto = self._obtener_proyecto_o_404(proyecto_id)
+        proyecto = self._obtener_proyecto_o_404(proyecto_id, actor_id)
 
         inicio = time.perf_counter()
         resultados = rag_service.buscar(proyecto_id, pregunta, k)

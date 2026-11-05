@@ -1,6 +1,8 @@
+import mimetypes
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, File, UploadFile, status
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
 from app.core.deps import obtener_actor_id
@@ -17,10 +19,28 @@ from app.services.documento_service import DocumentoService
 
 router = APIRouter(prefix="/proyectos/{id_proyecto}", tags=["Documentos RAG"])
 
+TIPOS_MIME_POR_EXTENSION = {
+    ".pdf": "application/pdf",
+    ".txt": "text/plain",
+    ".md": "text/markdown",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+}
+
+
+def _media_type_para(nombre_archivo: str) -> str:
+    extension = "." + nombre_archivo.rsplit(".", 1)[-1].lower() if "." in nombre_archivo else ""
+    return (
+        TIPOS_MIME_POR_EXTENSION.get(extension)
+        or mimetypes.guess_type(nombre_archivo)[0]
+        or "application/octet-stream"
+    )
+
 
 @router.get("/documentos", response_model=List[DocumentoResponse])
-def listar_documentos(id_proyecto: int, db: Session = Depends(get_db)):
-    return DocumentoService(db).listar_documentos(id_proyecto)
+def listar_documentos(id_proyecto: int, db: Session = Depends(get_db), actor_id: Optional[int] = Depends(obtener_actor_id)):
+    return DocumentoService(db).listar_documentos(id_proyecto, actor_id=actor_id)
 
 
 @router.get("/documentos/pendientes", response_model=List[DocumentoPendienteResponse])
@@ -51,8 +71,9 @@ def listar_versiones_documento(
     id_proyecto: int,
     id_documento: int,
     db: Session = Depends(get_db),
+    actor_id: Optional[int] = Depends(obtener_actor_id),
 ):
-    return DocumentoService(db).listar_versiones_documento(id_proyecto, id_documento)
+    return DocumentoService(db).listar_versiones_documento(id_proyecto, id_documento, actor_id=actor_id)
 
 
 @router.post(
@@ -74,6 +95,12 @@ def subir_version_documento(
         archivo,
         actor_id=actor_id,
     )
+
+
+@router.get("/documentos/{id_documento}/descargar")
+def descargar_documento(id_proyecto: int, id_documento: int, db: Session = Depends(get_db), actor_id: Optional[int] = Depends(obtener_actor_id)):
+    ruta_archivo, nombre = DocumentoService(db).obtener_archivo_descarga(id_proyecto, id_documento, actor_id=actor_id)
+    return FileResponse(ruta_archivo, filename=nombre, media_type=_media_type_para(nombre))
 
 
 @router.delete("/documentos/{id_documento}")

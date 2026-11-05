@@ -82,7 +82,7 @@ export default function ProyectoCard({ proyecto, sesion, onSeleccionar, onArchiv
           )}
           <span className={`proyecto-card__badge ${getBadgeClass()}`}>
             <span className="proyecto-card__badge-dot"></span>
-            {proyecto.archivado ? 'ARCHIVADO' : proyecto.estado?.toUpperCase()}
+            {proyecto.archivado ? 'FINALIZADO' : proyecto.estado?.toUpperCase()}
           </span>
           <ProyectoAccionesMenu proyecto={proyecto} onArchivar={onArchivar} onEliminar={onEliminar} />
         </div>

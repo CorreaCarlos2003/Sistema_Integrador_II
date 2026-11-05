@@ -14,7 +14,7 @@ export default function ConfirmarEliminarProyecto({ proyecto, onCancelar, onConf
         <p>
           ¿Seguro que deseas eliminar <strong>{proyecto.nombre}</strong>? Esta acción eliminará también sus
           documentos asociados y no se puede deshacer. Si prefieres conservar el proyecto sin actividad, usa
-          la opción "Archivar" en su lugar.
+          la opción "Finalizar" en su lugar.
         </p>
 
         <div className="modal-footer">

@@ -1,5 +1,5 @@
 import logging
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from math import ceil
 from typing import List, Optional
 from fastapi import HTTPException, status
@@ -41,6 +41,37 @@ class ProyectoService:
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail=f"Proyecto con ID {id_proyecto} no encontrado",
             )
+        return self._sincronizar_vencimiento(proyecto)
+
+    def _sincronizar_vencimiento(self, proyecto: Proyecto) -> Proyecto:
+        """Si la fecha límite del proyecto ya pasó, lo pasa a 'Finalizado'.
+
+        No hay un proceso en segundo plano que revise los proyectos
+        periódicamente, así que esta verificación se aplica cada vez que un
+        proyecto se lee (al listarlo o al abrirlo), para que el estado quede
+        al día sin necesidad de infraestructura adicional.
+        """
+        detalle = proyecto.detalle
+        if not detalle or not detalle.fecha_fin:
+            return proyecto
+        if (proyecto.estado or "").strip().lower() == "finalizado":
+            return proyecto
+        if detalle.fecha_fin >= date.today():
+            return proyecto
+
+        proyecto.estado = "Finalizado"
+        detalle.fecha_real_fin = datetime.now()
+        proyecto = self.repo.guardar(proyecto)
+
+        registrar_evento(
+            self.db,
+            actor_id=None,
+            modulo="proyectos",
+            tipo="alerta",
+            descripcion=f"El proyecto '{proyecto.nombre}' finalizó automáticamente al vencer su fecha límite",
+            referencia=f"PRJ-VENC-{proyecto.id}",
+            proyecto_id=proyecto.id,
+        )
         return proyecto
 
     def crear_proyecto(self, datos: ProyectoCrear, actor_id: int = None) -> Proyecto:
@@ -371,6 +402,16 @@ class ProyectoService:
 
         proyecto = self.obtener_por_id(id_proyecto)
         proyecto.archivado = archivado
+
+        # "Finalizar" un proyecto (archivarlo) debe reflejarse también en su
+        # estado, para que aparezca al filtrar por Estado = Finalizado.
+        if archivado:
+            if proyecto.detalle and (proyecto.estado or "").strip().lower() != "finalizado":
+                proyecto.detalle.fecha_real_fin = datetime.now()
+            proyecto.estado = "Finalizado"
+        elif (proyecto.estado or "").strip().lower() == "finalizado":
+            proyecto.estado = "En proceso"
+
         proyecto = self.repo.guardar(proyecto)
 
         accion = "archivó" if archivado else "reactivó"
@@ -381,6 +422,64 @@ class ProyectoService:
             tipo="alerta" if archivado else "edicion",
             descripcion=f"Se {accion} el proyecto '{proyecto.nombre}'",
             referencia=f"PRJ-ARC-{proyecto.id}",
+            proyecto_id=proyecto.id,
+        )
+        return proyecto
+
+    def _verificar_puede_postergar(self, proyecto_id: int, actor_id: int = None) -> None:
+        actor = UsuarioRepository(self.db).obtener_por_id(actor_id) if actor_id else None
+        rol = (actor.rol or "").strip() if actor else ""
+        es_responsable = (
+            actor_id is not None
+            and self.db.query(UsuarioProyecto)
+            .filter(
+                UsuarioProyecto.proyecto_id == proyecto_id,
+                UsuarioProyecto.usuario_id == actor_id,
+                UsuarioProyecto.rol_proyecto == "RESPONSABLE",
+            )
+            .first()
+            is not None
+        )
+        puede = rol == ROL_ADMINISTRADOR or (rol == "Jefe de Proyecto" and es_responsable)
+        if not puede:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Solo el Administrador o el Jefe de Proyecto responsable pueden postergar la fecha límite.",
+            )
+
+    def postergar_proyecto(self, id_proyecto: int, dias: int, actor_id: int = None) -> Proyecto:
+        proyecto = self.obtener_por_id(id_proyecto)
+        self._verificar_puede_postergar(id_proyecto, actor_id)
+
+        if dias <= 0:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="La cantidad de días a postergar debe ser mayor a 0.",
+            )
+
+        # La nueva fecha límite siempre se cuenta desde hoy (no desde la fecha
+        # límite vencida): si el proyecto llevaba tiempo vencido, sumar los
+        # días a esa fecha pasada podía seguir dando una fecha en el pasado,
+        # lo que lo marcaba como 'Finalizado' de nuevo de inmediato.
+        nueva_fecha_fin = date.today() + timedelta(days=dias)
+
+        if not proyecto.detalle:
+            proyecto.detalle = ProyectoDetalle(fecha_inicio=datetime.now())
+        proyecto.detalle.fecha_fin = nueva_fecha_fin
+        proyecto.estado = "Postergado"
+        proyecto = self.repo.guardar(proyecto)
+
+        actor_nombre = (UsuarioRepository(self.db).obtener_por_id(actor_id).nombre or "").strip() if actor_id else "Alguien"
+        registrar_evento(
+            self.db,
+            actor_id=actor_id,
+            modulo="proyectos",
+            tipo="edicion",
+            descripcion=(
+                f"{actor_nombre} postergó el proyecto '{proyecto.nombre}' {dias} día(s); "
+                f"nueva fecha límite {nueva_fecha_fin.isoformat()}"
+            ),
+            referencia=f"PRJ-POST-{proyecto.id}",
             proyecto_id=proyecto.id,
         )
         return proyecto
@@ -431,6 +530,7 @@ class ProyectoService:
 
         items = []
         for p in proyectos_db:
+            p = self._sincronizar_vencimiento(p)
             # Miembros asignados al proyecto
             miembros = []
             responsables = []

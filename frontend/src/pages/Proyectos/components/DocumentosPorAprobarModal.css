@@ -78,6 +78,15 @@
   cursor: not-allowed;
 }
 
+.doc-aprobar__btn--ver {
+  background: #e2e8f0;
+  color: #334155;
+}
+
+.doc-aprobar__btn--ver:hover:not(:disabled) {
+  background: #cbd5e1;
+}
+
 .doc-aprobar__btn--aprobar {
   background: #dcfce7;
   color: #16a34a;

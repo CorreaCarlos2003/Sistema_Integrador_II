@@ -13,6 +13,7 @@ from app.schemas.proyecto import (
     ProyectoCrear,
     ProyectoEditar,
     ProyectoEstado,
+    ProyectoPostergar,
     ProyectoResponse, PaginatedProyectosResponse,
     ResponsableOpcion,
 )
@@ -74,6 +75,11 @@ def cambiar_estado(id_proyecto: int, datos: ProyectoEstado, db: Session = Depend
 @router.patch("/{id_proyecto}/archivar", response_model=ProyectoResponse)
 def archivar_proyecto(id_proyecto: int, datos: ProyectoArchivar, db: Session = Depends(get_db), actor_id: Optional[int] = Depends(obtener_actor_id)):
     return ProyectoService(db).archivar_proyecto(id_proyecto, datos.archivado, actor_id=actor_id)
+
+
+@router.patch("/{id_proyecto}/postergar", response_model=ProyectoResponse)
+def postergar_proyecto(id_proyecto: int, datos: ProyectoPostergar, db: Session = Depends(get_db), actor_id: Optional[int] = Depends(obtener_actor_id)):
+    return ProyectoService(db).postergar_proyecto(id_proyecto, datos.dias, actor_id=actor_id)
 
 
 @router.delete("/{id_proyecto}")
