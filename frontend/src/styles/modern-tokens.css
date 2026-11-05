@@ -1,0 +1,13 @@
+/* Compatibilidad con las vistas modernas. */
+.panel--visual-pilot {
+  --docai-pilot-canvas: var(--color-canvas);
+  --docai-pilot-sidebar: var(--color-sidebar);
+  --docai-pilot-surface: var(--color-surface);
+  --docai-pilot-border: var(--color-border);
+  --docai-pilot-ink: var(--color-ink);
+  --docai-pilot-muted: var(--color-text-muted);
+  --docai-pilot-accent: var(--color-brand);
+  --docai-radius-card: 14px;
+  --docai-radius-control: 8px;
+  --docai-control-height: 40px;
+}

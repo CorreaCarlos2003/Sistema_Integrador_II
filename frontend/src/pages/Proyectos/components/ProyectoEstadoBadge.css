@@ -1,0 +1,47 @@
+.proyecto-estado-badge {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 4px 8px;
+  gap: 5px;
+  border: 1px solid #e1e5e1;
+  border-radius: 999px;
+  background: var(--color-canvas);
+  color: var(--color-text-muted);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+}
+
+.proyecto-estado-badge__dot {
+  width: 5px;
+  height: 5px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.proyecto-estado-badge--teal {
+  background: var(--color-brand-soft);
+  border-color: var(--color-brand-border);
+  color: var(--color-brand);
+}
+
+.proyecto-estado-badge--warning {
+  background: var(--color-gold-soft);
+  border-color: var(--color-gold-soft);
+  color: var(--color-gold-ink);
+}
+
+.proyecto-estado-badge--success {
+  background: var(--color-success-soft);
+  border-color: var(--color-success-border);
+  color: var(--color-success);
+}
+
+.proyecto-estado-badge--muted {
+  background: #f2f3f1;
+  color: var(--color-text-muted);
+}

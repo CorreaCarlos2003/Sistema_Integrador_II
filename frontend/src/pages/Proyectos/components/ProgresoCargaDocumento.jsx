@@ -1,4 +1,6 @@
-import { useEffect } from 'react'
+import { useEffect, useId } from 'react'
+import Button from '../../../components/ui/Button'
+import { IconDocumento } from '../../../components/icons'
 import './ProgresoCargaDocumento.css'
 
 const textos = {
@@ -13,7 +15,8 @@ const textos = {
 const ESTADOS_FINALES = ['completado', 'error', 'cancelado']
 const CIERRE_AUTOMATICO_MS = 5000
 
-export default function ProgresoCargaDocumento({ carga, onCancelar, onCerrar }) {
+export default function ProgresoCargaDocumento({ carga, onCancelar, onCerrar, inline = false }) {
+  const estadoId = useId()
   const estado = carga?.estado
   const visible = Boolean(carga?.visible)
 
@@ -26,31 +29,30 @@ export default function ProgresoCargaDocumento({ carga, onCancelar, onCerrar }) 
   if (!visible) return null
   const activa = ['preparando', 'subiendo', 'procesando'].includes(carga.estado)
   const cancelable = ['preparando', 'subiendo'].includes(carga.estado)
-  const porcentaje = carga.estado === 'completado' ? 100 : carga.porcentaje
-  const indeterminado = !['subiendo', 'completado'].includes(carga.estado)
-  const titulo = carga.operacion === 'nueva-version' ? 'Subiendo nueva versión' : 'Subiendo documento'
+  const porcentajeVisible = ['subiendo', 'completado'].includes(carga.estado)
+  const titulo = carga.operacion === 'nueva-version' ? 'Carga de nueva versión' : 'Carga de documento'
 
   return (
-    <aside className={`progreso-carga progreso-carga--${carga.estado}`} role="status" aria-live="polite">
+    <aside className={`progreso-carga progreso-carga--${carga.estado} ${inline ? 'progreso-carga--inline' : ''}`} aria-label={titulo}>
       <div className="progreso-carga__cabecera">
+        <span className="progreso-carga__icono" aria-hidden="true"><IconDocumento size={18} /></span>
         <strong>{titulo}</strong>
-        {!activa && <button type="button" onClick={onCerrar} aria-label="Cerrar progreso">×</button>}
+        {!activa && <Button onClick={onCerrar} aria-label="Cerrar progreso">×</Button>}
       </div>
       <span className="progreso-carga__archivo" title={carga.archivo}>{carga.archivo}</span>
       {carga.documentoNombre && <span className="progreso-carga__destino">Documento: {carga.documentoNombre}</span>}
-      <div
-        className={`progreso-carga__barra ${indeterminado ? 'progreso-carga__barra--indeterminado' : ''}`}
-        role="progressbar"
-        aria-valuemin="0"
-        aria-valuemax="100"
-        aria-valuenow={indeterminado ? undefined : porcentaje}
-      >
-        <div className="progreso-carga__relleno" style={{ width: indeterminado ? undefined : `${porcentaje}%` }} />
+      <div className="progreso-carga__estado-fila">
+        <strong id={estadoId} className="progreso-carga__estado" role="status">{textos[carga.estado]}</strong>
+        {porcentajeVisible && <span>{carga.porcentaje}%</span>}
       </div>
-      <strong className="progreso-carga__estado">{textos[carga.estado]}</strong>
+      <div className={`progreso-carga__barra ${activa && !porcentajeVisible ? 'progreso-carga__barra--indeterminada' : ''}`}
+        role="progressbar" aria-labelledby={estadoId} aria-valuemin={0} aria-valuemax={100}
+        aria-valuenow={porcentajeVisible ? carga.porcentaje : undefined}>
+        <span style={{ width: porcentajeVisible ? `${carga.porcentaje}%` : undefined }} />
+      </div>
       {carga.estado === 'completado' && <span className="progreso-carga__detalle">Versión v{carga.versionCreada} disponible</span>}
       {carga.error && <span className="progreso-carga__error">{carga.error}</span>}
-      {cancelable && <button type="button" className="progreso-carga__cancelar" onClick={onCancelar}>Cancelar</button>}
+      {cancelable && <Button className="progreso-carga__cancelar" onClick={onCancelar}>Cancelar carga</Button>}
     </aside>
   )
 }
