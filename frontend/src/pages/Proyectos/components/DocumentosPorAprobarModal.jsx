@@ -7,7 +7,8 @@ import DocumentoResultadoModal from './DocumentoResultadoModal'
 import VisorDocumentoModal from './VisorDocumentoModal'
 import './DocumentosPorAprobarModal.css'
 
-const API_BASE_URL = 'http://127.0.0.1:8000'
+// Rutas relativas: pasan por el proxy de Vite (dev y preview), sin CORS.
+const API_BASE_URL = ''
 
 function formatFechaHora(iso) {
   if (!iso) return '—'

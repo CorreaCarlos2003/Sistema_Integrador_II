@@ -12,31 +12,31 @@ function formatFechaLimite(fechaStr) {
 
 export default function ProyectoFinalizadoModal({
   proyecto,
-  puedePostergar,
-  postergando,
+  puedeAmpliar,
+  ampliando,
   error,
   onCerrar,
-  onPostergar,
-  onEntrarSinPostergar,
+  onAmpliar,
+  onEntrarSinAmpliar,
 }) {
   const [modo, setModo] = useState('elegir') // 'elegir' | 'formulario'
   const [dias, setDias] = useState(7)
 
   if (!proyecto) return null
 
-  const confirmarPostergar = (evento) => {
+  const confirmarAmpliar = (evento) => {
     evento.preventDefault()
     const valor = Number(dias)
     if (!valor || valor <= 0) return
-    onPostergar(valor)
+    onAmpliar(valor)
   }
 
   return (
-    <div className="modal-overlay" onClick={() => !postergando && onCerrar()}>
+    <div className="modal-overlay" onClick={() => !ampliando && onCerrar()}>
       <div className="modal-contenido" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <h2>Proyecto finalizado</h2>
-          <button className="modal-close" onClick={onCerrar} disabled={postergando}>&times;</button>
+          <button className="modal-close" onClick={onCerrar} disabled={ampliando}>&times;</button>
         </div>
 
         <p>
@@ -47,7 +47,7 @@ export default function ProyectoFinalizadoModal({
           al vencer su fecha límite.
         </p>
 
-        {!puedePostergar && (
+        {!puedeAmpliar && (
           <>
             <p>Ya no es posible ingresar a su contenido. Si consideras que esto es un error, comunícate con el Jefe de Proyecto o un Administrador.</p>
             <div className="modal-footer modal-footer--centrado">
@@ -58,42 +58,42 @@ export default function ProyectoFinalizadoModal({
           </>
         )}
 
-        {puedePostergar && modo === 'elegir' && (
+        {puedeAmpliar && modo === 'elegir' && (
           <>
-            <p>¿Deseas postergar la entrega para reactivar el proyecto, o entrar sin hacer cambios?</p>
+            <p>¿Deseas ampliar la entrega para reactivar el proyecto, o entrar sin hacer cambios?</p>
             <div className="modal-footer">
-              <button type="button" className="btn-cancel" onClick={onEntrarSinPostergar}>
-                No, entrar sin postergar
+              <button type="button" className="btn-cancel" onClick={onEntrarSinAmpliar}>
+                No, entrar sin ampliar
               </button>
               <button type="button" className="btn-submit" onClick={() => setModo('formulario')}>
-                Sí, postergar entrega
+                Sí, ampliar entrega
               </button>
             </div>
           </>
         )}
 
-        {puedePostergar && modo === 'formulario' && (
-          <form onSubmit={confirmarPostergar}>
+        {puedeAmpliar && modo === 'formulario' && (
+          <form onSubmit={confirmarAmpliar}>
             {error && <div className="modal-error">{error}</div>}
             <div className="form-group">
-              <label htmlFor="dias-postergar">Días adicionales</label>
+              <label htmlFor="dias-ampliar">Días adicionales</label>
               <input
-                id="dias-postergar"
+                id="dias-ampliar"
                 type="number"
                 min="1"
                 max="365"
                 value={dias}
                 onChange={(evento) => setDias(evento.target.value)}
-                disabled={postergando}
+                disabled={ampliando}
                 required
               />
             </div>
             <div className="modal-footer">
-              <button type="button" className="btn-cancel" onClick={() => setModo('elegir')} disabled={postergando}>
+              <button type="button" className="btn-cancel" onClick={() => setModo('elegir')} disabled={ampliando}>
                 Volver
               </button>
-              <button type="submit" className="btn-submit" disabled={postergando}>
-                {postergando ? 'Postergando...' : 'Postergar y entrar'}
+              <button type="submit" className="btn-submit" disabled={ampliando}>
+                {ampliando ? 'Ampliando...' : 'Ampliar y entrar'}
               </button>
             </div>
           </form>

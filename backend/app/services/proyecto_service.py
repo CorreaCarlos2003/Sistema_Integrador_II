@@ -426,7 +426,7 @@ class ProyectoService:
         )
         return proyecto
 
-    def _verificar_puede_postergar(self, proyecto_id: int, actor_id: int = None) -> None:
+    def _verificar_puede_ampliar(self, proyecto_id: int, actor_id: int = None) -> None:
         actor = UsuarioRepository(self.db).obtener_por_id(actor_id) if actor_id else None
         rol = (actor.rol or "").strip() if actor else ""
         es_responsable = (
@@ -444,17 +444,17 @@ class ProyectoService:
         if not puede:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Solo el Administrador o el Jefe de Proyecto responsable pueden postergar la fecha límite.",
+                detail="Solo el Administrador o el Jefe de Proyecto responsable pueden ampliar la fecha límite.",
             )
 
-    def postergar_proyecto(self, id_proyecto: int, dias: int, actor_id: int = None) -> Proyecto:
+    def ampliar_proyecto(self, id_proyecto: int, dias: int, actor_id: int = None) -> Proyecto:
         proyecto = self.obtener_por_id(id_proyecto)
-        self._verificar_puede_postergar(id_proyecto, actor_id)
+        self._verificar_puede_ampliar(id_proyecto, actor_id)
 
         if dias <= 0:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="La cantidad de días a postergar debe ser mayor a 0.",
+                detail="La cantidad de días a ampliar debe ser mayor a 0.",
             )
 
         # La nueva fecha límite siempre se cuenta desde hoy (no desde la fecha
@@ -466,7 +466,7 @@ class ProyectoService:
         if not proyecto.detalle:
             proyecto.detalle = ProyectoDetalle(fecha_inicio=datetime.now())
         proyecto.detalle.fecha_fin = nueva_fecha_fin
-        proyecto.estado = "Postergado"
+        proyecto.estado = "Ampliado"
         proyecto = self.repo.guardar(proyecto)
 
         actor_nombre = (UsuarioRepository(self.db).obtener_por_id(actor_id).nombre or "").strip() if actor_id else "Alguien"
@@ -476,10 +476,10 @@ class ProyectoService:
             modulo="proyectos",
             tipo="edicion",
             descripcion=(
-                f"{actor_nombre} postergó el proyecto '{proyecto.nombre}' {dias} día(s); "
+                f"{actor_nombre} amplió el proyecto '{proyecto.nombre}' {dias} día(s); "
                 f"nueva fecha límite {nueva_fecha_fin.isoformat()}"
             ),
-            referencia=f"PRJ-POST-{proyecto.id}",
+            referencia=f"PRJ-AMP-{proyecto.id}",
             proyecto_id=proyecto.id,
         )
         return proyecto
@@ -512,6 +512,55 @@ class ProyectoService:
             for u in self.repo.listar_responsables()
         ]
 
+    def _construir_card(self, p: Proyecto) -> ProyectoCardResponse:
+        p = self._sincronizar_vencimiento(p)
+        # Miembros asignados al proyecto
+        miembros = []
+        responsables = []
+
+        for up in p.usuarios:
+            if not up.usuario:
+                continue
+            usuario_resumen = UsuarioResumen(
+                id=up.usuario.id,
+                nombre=(up.usuario.nombre or "").strip(),
+                correo=up.usuario.correo,
+                rol=(up.usuario.rol or "").strip(),
+                rol_proyecto=up.rol_proyecto,
+                cargo=up.cargo,
+                fecha_ingreso=up.fecha_ingreso,
+                estado_invitacion=up.estado_invitacion,
+                activo=up.activo,
+            )
+            miembros.append(usuario_resumen)
+
+            if up.rol_proyecto == "RESPONSABLE":
+                responsables.append(usuario_resumen)
+
+        # Código con padding PRJ-001, PRJ-002...
+        codigo = f"PRJ-{str(p.id).zfill(3)}"
+
+        return ProyectoCardResponse(
+            id=p.id,
+            codigo=codigo,
+            nombre=p.nombre,
+            descripcion=p.descripcion,
+            estado=p.estado,
+            archivado=p.archivado,
+            fecha_creacion=p.fecha_creacion,
+            fecha_ultima_actividad=p.fecha_ultima_actividad,
+            fecha_fin=p.fecha_fin,
+            responsable=responsables[0] if responsables else None,
+            responsables=responsables,
+            miembros=miembros,
+            total_documentos=len(p.documentos),
+        )
+
+    def obtener_card(self, id_proyecto: int) -> ProyectoCardResponse:
+        """Un proyecto con el mismo formato que las tarjetas del listado
+        (miembros, responsables, total de documentos)."""
+        return self._construir_card(self.obtener_por_id(id_proyecto))
+
     def listar_cards_proyectos(
             self,
             busqueda: Optional[str] = None,
@@ -528,52 +577,7 @@ class ProyectoService:
             orden=orden, skip=skip, limit=limit,
         )
 
-        items = []
-        for p in proyectos_db:
-            p = self._sincronizar_vencimiento(p)
-            # Miembros asignados al proyecto
-            miembros = []
-            responsables = []
-            
-            for up in p.usuarios:
-                if not up.usuario:
-                    continue
-                usuario_resumen = UsuarioResumen(
-                    id=up.usuario.id,
-                    nombre=(up.usuario.nombre or "").strip(),
-                    correo=up.usuario.correo,
-                    rol=(up.usuario.rol or "").strip(),
-                    rol_proyecto=up.rol_proyecto,
-                    cargo=up.cargo,
-                    fecha_ingreso=up.fecha_ingreso,
-                    estado_invitacion=up.estado_invitacion,
-                    activo=up.activo,
-                )
-                miembros.append(usuario_resumen)
-                
-                if up.rol_proyecto == "RESPONSABLE":
-                    responsables.append(usuario_resumen)
-
-            # Código con padding PRJ-001, PRJ-002...
-            codigo = f"PRJ-{str(p.id).zfill(3)}"
-
-            items.append(
-                ProyectoCardResponse(
-                    id=p.id,
-                    codigo=codigo,
-                    nombre=p.nombre,
-                    descripcion=p.descripcion,
-                    estado=p.estado,
-                    archivado=p.archivado,
-                    fecha_creacion=p.fecha_creacion,
-                    fecha_ultima_actividad=p.fecha_ultima_actividad,
-                    fecha_fin=p.fecha_fin,
-                    responsable=responsables[0] if responsables else None,
-                    responsables=responsables,
-                    miembros=miembros,
-                    total_documentos=len(p.documentos),
-                )
-            )
+        items = [self._construir_card(p) for p in proyectos_db]
 
         total_pages = ceil(total / limit) if total > 0 else 1
 

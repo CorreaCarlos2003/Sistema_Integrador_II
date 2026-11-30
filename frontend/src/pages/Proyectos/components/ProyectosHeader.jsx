@@ -82,7 +82,7 @@ export default function ProyectosHeader({
               <option value="Todos">Todos</option>
               <option value="Por iniciar">Por iniciar</option>
               <option value="En proceso">En proceso</option>
-              <option value="Postergado">Postergado</option>
+              <option value="Ampliado">Ampliado</option>
               <option value="Finalizado">Finalizado</option>
             </select>
           </label>

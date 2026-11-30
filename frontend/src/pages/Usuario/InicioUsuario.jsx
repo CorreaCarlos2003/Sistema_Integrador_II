@@ -7,7 +7,8 @@ import ProyectoEstadoBadge from '../Proyectos/components/ProyectoEstadoBadge'
 import InvitacionesProyectos from '../../components/InvitacionesProyectos'
 import { formatoRelativo } from '../../utils/tiempo'
 
-const API_BASE_URL = 'http://127.0.0.1:8000'
+// Rutas relativas: pasan por el proxy de Vite (dev y preview), sin CORS.
+const API_BASE_URL = ''
 
 export default function InicioUsuario({ sesion }) {
   const nombre = sesion?.nombre?.split(' ')[0] ?? 'Usuario'

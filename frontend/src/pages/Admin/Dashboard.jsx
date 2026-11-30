@@ -3,6 +3,7 @@ import './Dashboard.css'
 import PageHeader from '../../components/ui/PageHeader'
 import SurfaceCard from '../../components/ui/SurfaceCard'
 import InvitacionesProyectos from '../../components/InvitacionesProyectos'
+import AlertaDetalleModal from './components/AlertaDetalleModal'
 import { formatoRelativo } from '../../utils/tiempo'
 import {
   IconDiagnosticoIA,
@@ -24,13 +25,20 @@ const METRICAS_BASE = [
   { id: 'documentos', Icono: IconDocumentoMetrica, etiqueta: 'Base documental', titulo: 'Documentos Totales', campo: 'documentos_totales' },
 ]
 
-export default function Dashboard({ sesion }) {
+export default function Dashboard({ sesion, onNavegar }) {
   const nombre = sesion?.nombre?.split(' ')[0] ?? 'Admin'
 
   const [resumen, setResumen] = useState(null)
   const [actividad, setActividad] = useState([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
+  const [alertaAbierta, setAlertaAbierta] = useState(null)
+
+  const recargarResumen = () => {
+    pedirJSON('/inicio/resumen')
+      .then(setResumen)
+      .catch((err) => setError(err.message))
+  }
 
   useEffect(() => {
     setCargando(true)
@@ -110,9 +118,13 @@ export default function Dashboard({ sesion }) {
                   <span className="dash__punto dash__punto--terracota" />
                   <span>{alerta.texto}</span>
                 </div>
-                <span className="dash__enlace-accion">
+                <button
+                  type="button"
+                  className="dash__enlace-accion"
+                  onClick={() => setAlertaAbierta(alerta)}
+                >
                   {alerta.accion} <IconFlechaDerecha />
-                </span>
+                </button>
               </li>
             ))}
           </ul>
@@ -120,6 +132,23 @@ export default function Dashboard({ sesion }) {
           <p className="dash__invitacion-vacio">Sin incidentes pendientes. Todo en orden.</p>
         )}
       </SurfaceCard>
+
+      {alertaAbierta && (
+      <AlertaDetalleModal
+        key={alertaAbierta.tipo}
+        alerta={alertaAbierta}
+        onClose={() => setAlertaAbierta(null)}
+        onCambio={recargarResumen}
+        onNavegar={
+          onNavegar
+            ? (seccion) => {
+                setAlertaAbierta(null)
+                onNavegar(seccion)
+              }
+            : undefined
+        }
+      />
+      )}
 
       <SurfaceCard className="dash__card dash__actividad">
         <div className="dash__card-encabezado">

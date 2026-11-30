@@ -1,5 +1,6 @@
 import Button from '../../../components/ui/Button'
 import { IconDocumento, IconBuscar, IconAlerta, IconReloj, IconSubirArchivo } from '../../../components/icons'
+import DocumentoAccionesMenu from './DocumentoAccionesMenu'
 import './DocumentosListado.css'
 
 function EstadoListado({ tipo, titulo, children }) {
@@ -15,7 +16,7 @@ function EstadoListado({ tipo, titulo, children }) {
 
 export default function DocumentosListado({
   documentos, total, cargando, error, busqueda, puedeGestionar, ragListo, subiendo,
-  formatFecha, onHistorial, onNuevaVersion, onEliminar, onReintentar, onLimpiarBusqueda,
+  formatFecha, onHistorial, onNuevaVersion, onVer, onDescargar, onEliminar, onReintentar, onLimpiarBusqueda,
 }) {
   return (
     <section className="documentos-listado" aria-label="Documentos del proyecto">
@@ -69,18 +70,19 @@ export default function DocumentosListado({
                     <Button onClick={() => onHistorial(doc)} aria-label={`Ver historial de ${doc.nombre}`} title="Ver historial de versiones">
                       <IconReloj size={14} aria-hidden="true" />Historial
                     </Button>
-                    {puedeGestionar && <>
+                    {puedeGestionar && (
                       <Button onClick={() => onNuevaVersion(doc)} disabled={!ragListo || subiendo}
                         aria-label={`Subir nueva versión de ${doc.nombre}`}
                         title={!ragListo ? 'El modelo documental todavía se está preparando' : 'Subir nueva versión'}>
                         <IconSubirArchivo size={14} aria-hidden="true" />Nueva versión
                       </Button>
-                      <Button className="documentos-listado__eliminar" onClick={() => onEliminar(doc)} aria-label={`Eliminar ${doc.nombre}`} title="Eliminar documento">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                          <path d="M3 6h18M9 6V4h6v2M5 6l1 14h12l1-14M10 10v6M14 10v6" />
-                        </svg>
-                      </Button>
-                    </>}
+                    )}
+                    <DocumentoAccionesMenu
+                      documento={doc}
+                      onVer={onVer}
+                      onDescargar={onDescargar}
+                      onEliminar={puedeGestionar ? onEliminar : null}
+                    />
                   </div>
                 </td>
               </tr>

@@ -23,7 +23,7 @@ export default function ModalNuevoProyecto({ isOpen, onClose, onProjectCreated }
     if (isOpen) {
       const fetchUsuarios = async () => {
         try {
-          const res = await fetch('http://127.0.0.1:8000/usuarios')
+          const res = await fetch('/usuarios')
           if (res.ok) {
             const data = await res.json()
             setUsuarios(data)
@@ -42,7 +42,7 @@ export default function ModalNuevoProyecto({ isOpen, onClose, onProjectCreated }
     setError(null)
 
     try {
-      const response = await fetch('http://127.0.0.1:8000/proyectos', {
+      const response = await fetch('/proyectos', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

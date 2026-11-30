@@ -3,7 +3,8 @@ import { actorHeaders } from '../../../utils/actor'
 import './ModalNuevoProyecto.css'
 import './VisorDocumentoModal.css'
 
-const API_BASE_URL = 'http://127.0.0.1:8000'
+// Rutas relativas: pasan por el proxy de Vite (dev y preview), sin CORS.
+const API_BASE_URL = ''
 
 function extensionDe(nombre) {
   const punto = (nombre || '').lastIndexOf('.')

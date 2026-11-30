@@ -13,7 +13,8 @@ from app.schemas.proyecto import (
     ProyectoCrear,
     ProyectoEditar,
     ProyectoEstado,
-    ProyectoPostergar,
+    ProyectoAmpliar,
+    ProyectoCardResponse,
     ProyectoResponse, PaginatedProyectosResponse,
     ResponsableOpcion,
 )
@@ -52,6 +53,11 @@ def listar_invitaciones_pendientes(usuario_id: int, db: Session = Depends(get_db
     return ProyectoService(db).listar_invitaciones_pendientes(usuario_id)
 
 
+@router.get("/{id_proyecto}/detalle", response_model=ProyectoCardResponse)
+def obtener_proyecto_detalle(id_proyecto: int, db: Session = Depends(get_db)):
+    return ProyectoService(db).obtener_card(id_proyecto)
+
+
 @router.get("/{id_proyecto}", response_model=ProyectoResponse)
 def obtener_proyecto(id_proyecto: int, db: Session = Depends(get_db)):
     return ProyectoService(db).obtener_por_id(id_proyecto)
@@ -77,9 +83,9 @@ def archivar_proyecto(id_proyecto: int, datos: ProyectoArchivar, db: Session = D
     return ProyectoService(db).archivar_proyecto(id_proyecto, datos.archivado, actor_id=actor_id)
 
 
-@router.patch("/{id_proyecto}/postergar", response_model=ProyectoResponse)
-def postergar_proyecto(id_proyecto: int, datos: ProyectoPostergar, db: Session = Depends(get_db), actor_id: Optional[int] = Depends(obtener_actor_id)):
-    return ProyectoService(db).postergar_proyecto(id_proyecto, datos.dias, actor_id=actor_id)
+@router.patch("/{id_proyecto}/ampliar", response_model=ProyectoResponse)
+def ampliar_proyecto(id_proyecto: int, datos: ProyectoAmpliar, db: Session = Depends(get_db), actor_id: Optional[int] = Depends(obtener_actor_id)):
+    return ProyectoService(db).ampliar_proyecto(id_proyecto, datos.dias, actor_id=actor_id)
 
 
 @router.delete("/{id_proyecto}")

@@ -1,4 +1,5 @@
-from typing import List
+from datetime import datetime
+from typing import List, Optional
 from pydantic import BaseModel
 
 
@@ -14,3 +15,15 @@ class InicioResumenResponse(BaseModel):
     proyectos_activos: int
     documentos_totales: int
     alertas: List[AlertaOperativa]
+
+
+class AlertaDetalleItem(BaseModel):
+    id: int
+    titulo: str
+    subtitulo: Optional[str] = None
+    fecha: Optional[datetime] = None
+
+
+class AlertaDetalleResponse(BaseModel):
+    tipo: str
+    items: List[AlertaDetalleItem]

@@ -11,7 +11,8 @@ import ChatMensajes from './ChatMensajes'
 import { DOCUMENTO_ACCEPT, validarArchivoDocumento } from '../../../utils/documentoArchivo'
 import './ChatProyecto.css'
 
-const API_BASE_URL = 'http://127.0.0.1:8000'
+// Rutas relativas: pasan por el proxy de Vite (dev y preview), sin CORS.
+const API_BASE_URL = ''
 
 const IconVolver = () => (
   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">

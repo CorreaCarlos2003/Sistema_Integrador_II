@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { actorHeaders } from '../../utils/actor'
+import { leerRuta, escribirRuta } from '../../utils/ruta'
 import ProyectosHeader from './components/ProyectosHeader'
 import ProyectoGrid from './components/ProyectoGrid'
 import ProyectoTable from './components/ProyectoTable'
@@ -17,7 +18,18 @@ import './Proyectos.css'
 import Button from '../../components/ui/Button'
 import SurfaceCard from '../../components/ui/SurfaceCard'
 
-const API_BASE_URL = 'http://127.0.0.1:8000'
+// Rutas relativas: pasan por el proxy de Vite (dev y preview), sin CORS.
+const API_BASE_URL = ''
+
+// Ruta interna del módulo: #proyectos/<id> o #proyectos/<id>/chat
+function leerRutaProyecto() {
+  const [, id, subvista] = leerRuta()
+  const proyectoId = Number(id)
+  return {
+    proyectoId: Number.isInteger(proyectoId) && proyectoId > 0 ? proyectoId : null,
+    vista: subvista === 'chat' ? 'chat' : 'detalle',
+  }
+}
 
 export default function Proyectos({ sesion, onSeleccionarProyecto }) {
   const actionTriggerRef = useRef(null)
@@ -30,6 +42,9 @@ export default function Proyectos({ sesion, onSeleccionarProyecto }) {
   const [error, setError] = useState(null)
   const [proyectoSeleccionado, setProyectoSeleccionado] = useState(null)
   const [vistaProyecto, setVistaProyecto] = useState('detalle') // 'detalle' o 'chat'
+  // Mientras se recupera el proyecto indicado en la URL (tras recargar la
+  // página) se muestra un aviso de carga en lugar del listado.
+  const [restaurando, setRestaurando] = useState(() => leerRutaProyecto().proyectoId !== null)
 
   // Estados para filtros y paginación
   const [busqueda, setBusqueda] = useState('')
@@ -56,8 +71,8 @@ export default function Proyectos({ sesion, onSeleccionarProyecto }) {
   const [proyectoEliminadoNombre, setProyectoEliminadoNombre] = useState(null)
   const [proyectoInhabilitadoAviso, setProyectoInhabilitadoAviso] = useState(null)
   const [proyectoFinalizadoAviso, setProyectoFinalizadoAviso] = useState(null)
-  const [posponiendoProyecto, setPosponiendoProyecto] = useState(false)
-  const [errorPostergar, setErrorPostergar] = useState(null)
+  const [ampliandoProyecto, setAmpliandoProyecto] = useState(false)
+  const [errorAmpliar, setErrorAmpliar] = useState(null)
 
   const fetchProyectos = useCallback(async () => {
     setLoading(true)
@@ -82,7 +97,7 @@ export default function Proyectos({ sesion, onSeleccionarProyecto }) {
         params.append('responsable_id', filtroResponsable)
       }
 
-      const response = await fetch(`http://127.0.0.1:8000/proyectos/detalles?${params.toString()}`)
+      const response = await fetch(`/proyectos/detalles?${params.toString()}`)
       if (!response.ok) {
         throw new Error('Error al obtener los proyectos')
       }
@@ -126,7 +141,7 @@ export default function Proyectos({ sesion, onSeleccionarProyecto }) {
     return miembro?.activo === false
   }
 
-  const puedePostergarProyecto = (proyecto) => {
+  const puedeAmpliarProyecto = (proyecto) => {
     if (esAdministrador) return true
     if (!esJefeDeProyecto) return false
     return (proyecto.responsables || []).some((r) => r.id === sesion?.id)
@@ -142,7 +157,7 @@ export default function Proyectos({ sesion, onSeleccionarProyecto }) {
     // fecha límite; un proyecto finalizado manualmente (archivado) por el
     // Administrador sigue abriéndose con normalidad, como antes.
     if (!proyecto.archivado && (proyecto.estado || '').toLowerCase() === 'finalizado') {
-      setErrorPostergar(null)
+      setErrorAmpliar(null)
       setProyectoFinalizadoAviso(proyecto)
       return
     }
@@ -151,19 +166,87 @@ export default function Proyectos({ sesion, onSeleccionarProyecto }) {
     onSeleccionarProyecto?.(proyecto)
   }
 
-  const postergarProyecto = async (dias) => {
-    if (!proyectoFinalizadoAviso) return
-    setPosponiendoProyecto(true)
-    setErrorPostergar(null)
+  // Comprueba que el usuario actual puede ver el proyecto, con las mismas
+  // reglas que aplica el listado según su rol.
+  const tieneAccesoAProyecto = (proyecto) => {
+    if (esAdministrador) return true
+    if (esJefeDeProyecto) return (proyecto.responsables || []).some((r) => r.id === sesion?.id)
+    return (proyecto.miembros || []).some((m) => m.id === sesion?.id && m.estado_invitacion === 'ACEPTADA')
+  }
+
+  // Abre el proyecto indicado en la URL. Si no existe o el usuario ya no
+  // tiene acceso, se vuelve al listado.
+  const restaurarProyectoDesdeUrl = async (proyectoId, vistaInicial) => {
+    setRestaurando(true)
     try {
-      const response = await fetch(`${API_BASE_URL}/proyectos/${proyectoFinalizadoAviso.id}/postergar`, {
+      const response = await fetch(`${API_BASE_URL}/proyectos/${proyectoId}/detalle`)
+      if (!response.ok) throw new Error('Proyecto no disponible')
+      const proyecto = await response.json()
+      if (!tieneAccesoAProyecto(proyecto)) throw new Error('Sin acceso')
+      seleccionarProyecto(proyecto)
+      if (vistaInicial === 'chat') setVistaProyecto('chat')
+    } catch {
+      setProyectoSeleccionado(null)
+      escribirRuta(['proyectos'], { reemplazar: true })
+    } finally {
+      setRestaurando(false)
+    }
+  }
+
+  const restaurarRef = useRef(restaurarProyectoDesdeUrl)
+  const proyectoSeleccionadoIdRef = useRef(null)
+  useEffect(() => {
+    restaurarRef.current = restaurarProyectoDesdeUrl
+    proyectoSeleccionadoIdRef.current = proyectoSeleccionado?.id ?? null
+  })
+
+  // Al montar: si la URL apunta a un proyecto, se abre.
+  useEffect(() => {
+    const { proyectoId, vista } = leerRutaProyecto()
+    if (proyectoId !== null) restaurarRef.current(proyectoId, vista)
+  }, [])
+
+  // Botones Atrás/Adelante del navegador dentro del módulo.
+  useEffect(() => {
+    const sincronizar = () => {
+      if (leerRuta()[0] !== 'proyectos') return
+      const { proyectoId, vista } = leerRutaProyecto()
+      if (proyectoId === null) {
+        setProyectoSeleccionado(null)
+      } else if (proyectoId === proyectoSeleccionadoIdRef.current) {
+        setVistaProyecto(vista)
+      } else {
+        restaurarRef.current(proyectoId, vista)
+      }
+    }
+    window.addEventListener('popstate', sincronizar)
+    return () => window.removeEventListener('popstate', sincronizar)
+  }, [])
+
+  // Refleja en la URL el proyecto abierto y su vista (detalle o chat).
+  const proyectoSeleccionadoId = proyectoSeleccionado?.id
+  useEffect(() => {
+    if (restaurando || leerRuta()[0] !== 'proyectos') return
+    if (!proyectoSeleccionadoId) {
+      escribirRuta(['proyectos'])
+    } else {
+      escribirRuta(['proyectos', proyectoSeleccionadoId, vistaProyecto === 'chat' ? 'chat' : null])
+    }
+  }, [proyectoSeleccionadoId, vistaProyecto, restaurando])
+
+  const ampliarProyecto = async (dias) => {
+    if (!proyectoFinalizadoAviso) return
+    setAmpliandoProyecto(true)
+    setErrorAmpliar(null)
+    try {
+      const response = await fetch(`${API_BASE_URL}/proyectos/${proyectoFinalizadoAviso.id}/ampliar`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', ...actorHeaders() },
         body: JSON.stringify({ dias }),
       })
       if (!response.ok) {
         const detalle = await response.json().catch(() => null)
-        throw new Error(detalle?.detail || 'No se pudo postergar el proyecto')
+        throw new Error(detalle?.detail || 'No se pudo ampliar el proyecto')
       }
       const actualizado = await response.json()
       const proyectoActualizado = { ...proyectoFinalizadoAviso, ...actualizado }
@@ -173,16 +256,16 @@ export default function Proyectos({ sesion, onSeleccionarProyecto }) {
       setVistaProyecto('detalle')
       onSeleccionarProyecto?.(proyectoActualizado)
     } catch (err) {
-      setErrorPostergar(err.message)
+      setErrorAmpliar(err.message)
     } finally {
-      setPosponiendoProyecto(false)
+      setAmpliandoProyecto(false)
     }
   }
 
   // El Jefe de Proyecto responsable y el Administrador pueden decidir entrar
-  // a un proyecto finalizado sin postergarlo; el proyecto sigue 'Finalizado'
+  // a un proyecto finalizado sin ampliar la entrega; el proyecto sigue 'Finalizado'
   // pero conservan acceso a sus documentos.
-  const entrarSinPostergar = () => {
+  const entrarSinAmpliar = () => {
     if (!proyectoFinalizadoAviso) return
     const proyectoAEntrar = proyectoFinalizadoAviso
     setProyectoFinalizadoAviso(null)
@@ -322,6 +405,15 @@ export default function Proyectos({ sesion, onSeleccionarProyecto }) {
     );
   }
 
+  if (restaurando) {
+    return (
+      <SurfaceCard className="proyectos-loader" role="status">
+        <span className="proyectos-loader__indicador" aria-hidden="true" />
+        Cargando proyecto...
+      </SurfaceCard>
+    )
+  }
+
   if (proyectoSeleccionado) {
     if (vistaProyecto === 'chat') {
       return (
@@ -456,12 +548,12 @@ export default function Proyectos({ sesion, onSeleccionarProyecto }) {
       <ProyectoFinalizadoModal
         key={proyectoFinalizadoAviso?.id || 'cerrado'}
         proyecto={proyectoFinalizadoAviso}
-        puedePostergar={proyectoFinalizadoAviso ? puedePostergarProyecto(proyectoFinalizadoAviso) : false}
-        postergando={posponiendoProyecto}
-        error={errorPostergar}
-        onCerrar={() => { setProyectoFinalizadoAviso(null); setErrorPostergar(null) }}
-        onPostergar={postergarProyecto}
-        onEntrarSinPostergar={entrarSinPostergar}
+        puedeAmpliar={proyectoFinalizadoAviso ? puedeAmpliarProyecto(proyectoFinalizadoAviso) : false}
+        ampliando={ampliandoProyecto}
+        error={errorAmpliar}
+        onCerrar={() => { setProyectoFinalizadoAviso(null); setErrorAmpliar(null) }}
+        onAmpliar={ampliarProyecto}
+        onEntrarSinAmpliar={entrarSinAmpliar}
       />
       <ProgresoCargaDocumento carga={cargaDocumentos.carga} onCancelar={cargaDocumentos.cancelar} onCerrar={cargaDocumentos.cerrar} />
     </div>

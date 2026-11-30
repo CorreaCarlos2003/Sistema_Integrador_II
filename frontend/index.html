@@ -2,15 +2,29 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Proyecta TI Solutions</title>
+    <meta
+      name="description"
+      content="Proyecta TI: plataforma para gestionar proyectos, documentos y equipos de trabajo, con consultas asistidas por inteligencia artificial."
+    />
+    <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- Las fuentes se cargan sin bloquear el renderizado: mientras llegan se
+         usa la fuente de respaldo (display=swap) y luego se sustituyen. -->
     <link
-      href="https://fonts.googleapis.com/css2?family=Albert+Sans:ital,wght@0,400;0,500;0,600;0,700;0,900&family=Alumni+Sans:ital,wght@0,300;0,400;1,300&family=Space+Mono:wght@400;700&family=Space+Grotesk:wght@400;500&family=JetBrains+Mono:wght@400;500&family=Work+Sans:wght@400&display=swap"
-      rel="stylesheet"
+      rel="preload"
+      as="style"
+      href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700;900&family=Alumni+Sans:ital,wght@0,300;0,400;1,300&family=Space+Mono:wght@400;700&display=swap"
+      onload="this.onload=null;this.rel='stylesheet'"
     />
-    <title>Proyecta TI Solutions</title>
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;500;600;700;900&family=Alumni+Sans:ital,wght@0,300;0,400;1,300&family=Space+Mono:wght@400;700&display=swap"
+      />
+    </noscript>
   </head>
   <body>
     <div id="root"></div>

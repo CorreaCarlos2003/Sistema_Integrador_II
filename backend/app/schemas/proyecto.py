@@ -28,7 +28,7 @@ class ProyectoArchivar(BaseModel):
     archivado: bool
 
 
-class ProyectoPostergar(BaseModel):
+class ProyectoAmpliar(BaseModel):
     dias: int = Field(..., gt=0, le=365, description="Días a sumar a la fecha límite del proyecto")
 
 

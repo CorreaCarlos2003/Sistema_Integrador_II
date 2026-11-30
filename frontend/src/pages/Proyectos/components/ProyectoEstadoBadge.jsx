@@ -4,7 +4,7 @@ const TONOS = {
   activo: 'teal',
   'en proceso': 'teal',
   pausado: 'warning',
-  postergado: 'warning',
+  ampliado: 'warning',
   finalizado: 'success',
   inactivo: 'muted',
 }
@@ -14,7 +14,7 @@ export default function ProyectoEstadoBadge({ estado, archivado }) {
   return (
     <span className={`proyecto-estado-badge proyecto-estado-badge--${tono}`}>
       <span className="proyecto-estado-badge__dot" aria-hidden="true" />
-      {archivado ? 'ARCHIVADO' : estado?.toUpperCase()}
+      {archivado ? 'FINALIZADO' : estado?.toUpperCase()}
     </span>
   )
 }
